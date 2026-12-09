@@ -1632,3 +1632,87 @@ make.all.figures <- function(use.cache = TRUE) {
 #
 # ciu.list.to.frame(ciu.list, out.ind=1):
 #   Extracts one output row from each ciuvals entry; result is feature × CIU columns
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECTION 3e – Contrastive PI plots for panel f of Figs 4 and 5
+# ═══════════════════════════════════════════════════════════════════════════════
+# Same idea as the contrastive PI plot of the wealth example (Fig. 2c), but with
+# B's CU taken in B's own context (Definition 4), so that every arrow equals the
+# contrastive influence phi = CI_A (CU_A - CU_B) returned by ciu.contrastive().
+# Bars: CI of A (light) and CI x CU of A (filled), as in the PI plot of panel a.
+# Tick: CI_A x CU_B. Arrow: from A to the tick, dark green when B's value is the
+# more favourable (phi < 0), dark red otherwise, with the colours of Fig. 2c.
+
+fig.contrastive.pi <- function(su, i.a, i.b, out.ind,
+                               name = "fig_contrastive_pi",
+                               concepts = su$top.concepts,
+                               n.samples = N_SAMPLES) {
+  set.seed(FIG_SEED)
+  inst.a <- get.instance(su, i.a)
+  inst.b <- get.instance(su, i.b)
+  meta.a <- cached.meta(su, inst.a, concepts.to.explain = concepts,
+                        n.samples = n.samples)
+  meta.b <- cached.meta(su, inst.b, concepts.to.explain = concepts,
+                        n.samples = n.samples)
+  frame.a <- ciu.list.to.frame(meta.a$ciuvals, out.ind = out.ind)
+  frame.b <- ciu.list.to.frame(meta.b$ciuvals, out.ind = out.ind)
+  contr   <- ciu.contrastive(frame.a, frame.b)
+
+  p <- su$ciu$ggplot.col.ciu(ciu.meta = meta.a,
+                             output.names = su$out.name,
+                             show.input.values = FALSE,
+                             plot.mode = "overlap",
+                             ci.colours = PI.CI.COLOURS,
+                             cu.colours = PI.CU.COLOURS,
+                             sort = "CI")
+
+  d <- p$data
+  k <- match(d$in.names, meta.a$inp.names)
+  if (anyNA(k)) stop("Concept names of the PI plot and of meta.a do not match.")
+  dcu <- max(abs(d$CU - frame.a$CU[k]))
+  if (dcu > 1e-8)
+    warning(sprintf("CU of the PI plot differs from out.ind = %d by up to %.3g: check out.ind.",
+                    out.ind, dcu))
+  d$x.b    <- d$CI * frame.b$CU[k]
+  d$phi.ab <- contr[k]
+  d.arrow  <- d[abs(d$phi.ab) > 0.005, ]   # no arrow for (near) zero differences
+
+  lbl.a <- if (is.character(i.a)) i.a else rownames(inst.a)
+  lbl.b <- if (is.character(i.b)) i.b else rownames(inst.b)
+
+  p <- p +
+    geom_errorbar(data = d, aes(x = feature.labels, ymin = x.b, ymax = x.b),
+                  width = 0.7, linewidth = 0.7, colour = "black") +
+    geom_segment(data = d.arrow,
+                 aes(x = feature.labels, xend = feature.labels,
+                     y = cu_scaled, yend = x.b, colour = phi.ab >= 0),
+                 arrow = arrow(length = unit(0.05, "in"), type = "closed"),
+                 linewidth = 0.6) +
+    scale_colour_manual(values = c("TRUE" = "#A61B1A", "FALSE" = "#0B6E4F"),
+                        guide = "none") +
+    ggtitle(paste0("Why ", lbl.a, " rather than ", lbl.b, "?")) +
+    pub.theme(legend = FALSE)
+  print(data.frame(concept = d$in.names, CI = round(d$CI, 3),
+                   CU.A = round(d$CU, 3), CU.B = round(frame.b$CU[k], 3),
+                   phi = round(d$phi.ab, 3)))
+  save.fig(p, name, width = FIG_W_1COL, height = 3.0)
+  p
+}
+
+#' Writes the contrastive PI panels in the size of the 3x2 grid of Figs 4 and 5.
+make.contrastive.pi.figures <- function(h.bars.german = 1.9, h.bars.ames = 2.3,
+                                        w = FIG_W_1COL) {
+  small.title <- theme(plot.title = element_text(size = 8))
+  su <- german.setup()
+  p <- fig.contrastive.pi(su, i.a = "good", i.b = "bad", out.ind = 2,
+                          name = "fig_contrastive_pi")
+  save.fig(polish.bars(p) + small.title, "fig_contrastive_pi_g",
+           width = w, height = h.bars.german)
+  su <- ames.setup()
+  p <- fig.contrastive.pi(su, i.a = "high", i.b = "low", out.ind = 1,
+                          name = "fig_ames_contrastive_pi")
+  save.fig(polish.bars(p) + small.title, "fig_ames_contrastive_pi_g",
+           width = w, height = h.bars.ames)
+  message("Contrastive PI panels written to figures/fig_*contrastive_pi_g.pdf")
+  invisible(NULL)
+}
