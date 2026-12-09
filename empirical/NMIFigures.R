@@ -1645,6 +1645,7 @@ make.all.figures <- function(use.cache = TRUE) {
 
 fig.contrastive.pi <- function(su, i.a, i.b, out.ind,
                                name = "fig_contrastive_pi",
+                               labels = NULL,
                                concepts = su$top.concepts,
                                n.samples = N_SAMPLES) {
   set.seed(FIG_SEED)
@@ -1679,6 +1680,7 @@ fig.contrastive.pi <- function(su, i.a, i.b, out.ind,
 
   lbl.a <- if (is.character(i.a)) i.a else rownames(inst.a)
   lbl.b <- if (is.character(i.b)) i.b else rownames(inst.b)
+  if (!is.null(labels)) { lbl.a <- labels[1]; lbl.b <- labels[2] }
 
   p <- p +
     geom_errorbar(data = d, aes(x = feature.labels, ymin = x.b, ymax = x.b),
@@ -1704,7 +1706,8 @@ make.contrastive.pi.figures <- function(h.bars.german = 1.9, h.bars.ames = 2.3,
                                         w = FIG_W_1COL) {
   small.title <- theme(plot.title = element_text(size = 8))
   su <- german.setup()
-  p <- fig.contrastive.pi(su, i.a = "good", i.b = "bad", out.ind = 2,
+  p <- fig.contrastive.pi(su, i.a = "typical", i.b = "bad", out.ind = 2,
+                          labels = c("good", "bad"),
                           name = "fig_contrastive_pi")
   save.fig(polish.bars(p) + small.title, "fig_contrastive_pi_g",
            width = w, height = h.bars.german)
